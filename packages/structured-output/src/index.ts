@@ -369,7 +369,14 @@ const affiliatePinSchema = z.object({
   tags: z.array(z.string()).max(12),
 });
 
+export const lumeviaScene = z.object({title:z.string().min(1).max(160),seconds:z.number().int().min(1).max(12),visual:z.string().max(900),camera:z.string().max(250),speech:z.string().max(400)}).strict();
+const lumeviaCreative = z.object({title:z.string().min(1).max(120),concept:z.string().min(1).max(700),theme:z.string().max(160),product:z.enum(["Digital","Magic","Cinema","Cinema Experience","Signature","Signature Experience"]),effect:z.enum(["wand","lantern","brush","chest","book","envelope"]),color:z.string().regex(/^#[0-9a-fA-F]{6}$/),scenes:z.array(lumeviaScene).max(6),missingFields:z.array(z.string().max(120)).max(8)}).strict();
+const lumeviaDemo = lumeviaCreative.extend({scenes:z.array(lumeviaScene).length(1)});
+const txt=(maxLength:number)=>({type:"string",maxLength});
+const lumeviaJson=(demo:boolean):JsonSchema=>({type:"object",additionalProperties:false,required:["title","concept","theme","product","effect","color","scenes","missingFields"],properties:{title:txt(120),concept:txt(700),theme:txt(160),product:{enum:["Digital","Magic","Cinema","Cinema Experience","Signature","Signature Experience"]},effect:{enum:["wand","lantern","brush","chest","book","envelope"]},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"},scenes:{type:"array",minItems:demo?1:0,maxItems:demo?1:6,items:{type:"object",additionalProperties:false,required:["title","seconds","visual","camera","speech"],properties:{title:txt(160),seconds:{type:"integer",minimum:1,maximum:12},visual:txt(900),camera:txt(250),speech:txt(400)}}},missingFields:{type:"array",maxItems:8,items:txt(120)}}});
 export const structuredContracts: Record<string, StructuredContract> = {
+  "lumevia.demo.compose": {id:"lumevia.demo.compose.v1",schema:lumeviaDemo,jsonSchema:lumeviaJson(true)},
+  "lumevia.project.compose": {id:"lumevia.project.compose.v1",schema:lumeviaCreative,jsonSchema:lumeviaJson(false)},
   "nestlume.study.grounded": {
     id: "nestlume.study.grounded.v1",
     schema: nestlumeStudySchema,
