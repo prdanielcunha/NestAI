@@ -80,6 +80,9 @@ export type Env = {
   AI_CONNECT_ENABLED?: "true" | "false";
   AI_FINANCE_ENABLED?: "true" | "false";
   AI_NESTLUME_ENABLED?: "true" | "false";
+  AI_LUMEVIA_ENABLED?: "true" | "false";
+  AI_LUMEVIA_DEMO_ENABLED?: "true" | "false";
+  LUMEVIA_APP_CHECK_APP_ID?: string;
   AI_NESTAFFILIATE_ENABLED?: "true" | "false";
   AI_NESTLOCAL_ENABLED?: "true" | "false";
   AI_NESTJOURNEY_ENABLED?: "true" | "false";
@@ -161,6 +164,7 @@ function appFlag(task: TaskDefinition, env: Env): "true" | "false" | undefined {
 
 function assertKillSwitches(task: TaskDefinition, env: Env): void {
   if (env.AI_ALL_ENABLED !== "true") throw new Error("AI_DISABLED");
+  if (task.app === "lumevia" && (env.AI_LUMEVIA_ENABLED !== "true" || (task.id === "lumevia.demo.compose" && env.AI_LUMEVIA_DEMO_ENABLED !== "true"))) throw new Error("APP_AI_DISABLED");
   if (appFlag(task, env) === "false") throw new Error("APP_AI_DISABLED");
 }
 
@@ -306,6 +310,11 @@ async function authenticateRequest(args: {
     expectedAppId: args.task.app,
   });
   requireCapability(claims, args.task.capability);
+  if (args.task.app === "lumevia") {
+    const guest = args.task.id === "lumevia.demo.compose";
+    if (new URL(args.request.url).pathname !== "/v1/run" || (guest ? claims.tokenType !== "guest" || claims.organizationId !== "public:lumevia" : claims.tokenType !== "user" || claims.organizationId !== "studio:lumevia")) throw new Error("AUTH_LUMEVIA_SCOPE_DENIED");
+    if (!args.env.LUMEVIA_APP_CHECK_APP_ID || claims.appCheckAppId !== args.env.LUMEVIA_APP_CHECK_APP_ID || args.env.APP_CHECK_REQUIRED !== "true") throw new Error("APP_CHECK_LUMEVIA_DENIED");
+  }
 
   // A new credit policy can only meter certified NestLocal text /run calls.
   // Other entry points fail closed instead of quietly providing unmetered paid features.
@@ -2247,6 +2256,14 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     if (!organizationId) throw new Error("AUTH_TENANT_REQUIRED");
 
     const claims = await authenticateRequest({ request, env, task, organizationId });
+    if (task.app === "lumevia") {
+      const guest = task.id === "lumevia.demo.compose";
+      const input = parsed.input as { idea?: unknown };
+      if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length !== 1 || typeof input.idea !== "string" || !input.idea.trim() || input.idea.length > (guest ? 280 : 2500)) throw new Error("AI_INPUT_TOO_LARGE");
+      // Atomic global admission limit per UTC day; independent of guest identities. Fail closed if unavailable.
+      const admission = await env.DB.prepare("INSERT INTO lumevia_daily_admissions(day,mode,requests) VALUES (?1,?2,1) ON CONFLICT(day,mode) DO UPDATE SET requests=requests+1 WHERE requests < ?3 RETURNING requests").bind(new Date().toISOString().slice(0,10),guest?"demo":"studio",guest?30:100).first<{requests:number}>();
+      if (!admission) throw new Error("RATE_LIMITED");
+    }
     const creditPolicyApplies = env.AI_COMMERCIAL_CREDITS_ENABLED === "true" && task.app === "nestlocal";
     if (creditPolicyApplies) assertCommercialEntitlement(claims.aiEntitlement, task.app);
 
@@ -2488,6 +2505,7 @@ const allowedBrowserOrigins = new Set([
   "https://nestlocal.millionsnest.com",
   "https://nestjourney.millionsnest.com",
   "https://nestlume.millionsnest.com",
+  "https://lumevia.millionsnest.com",
   "https://nestaffiliate.millionsnest.com",
 ]);
 
