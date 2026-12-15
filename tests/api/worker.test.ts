@@ -275,6 +275,26 @@ describe("Worker API", () => {
   });
 
 
+  it("keeps authenticated Connect execution outside the legacy NestLocal credit pilot", async () => {
+    resetHubJwksCacheForTests();
+    const { token, publicJwk } = await issueWorkerToken({appId:"connect",tokenType:"user"});
+    const fetchMock = vi.spyOn(globalThis,"fetch").mockResolvedValueOnce(new Response(JSON.stringify({keys:[publicJwk]}),{status:200,headers:{"content-type":"application/json"}}));
+    try {
+      const env=baseEnv();
+      env.AI_COMMERCIAL_CREDITS_ENABLED="true";
+      const response=await handleRequest(new Request("https://ai.millionsnest.com/v1/run",{
+        method:"POST",headers:{authorization:`Bearer ${token}`,"content-type":"application/json","x-millionsnest-app":"connect"},
+        body:JSON.stringify({task:"connect.reply.suggest",input:"Mensagem sintética de teste",context:{organizationId:"org-1",locale:"pt-BR"}}),
+      }),env);
+      expect(response.status).toBe(200);
+      const body=await response.json() as {meta:Record<string,unknown>};
+      expect(body.meta).not.toHaveProperty("creditsCharged");
+      const statements=vi.mocked(env.DB.prepare).mock.calls.map(([sql])=>String(sql));
+      expect(statements.some(sql=>/ai_credit_(grants|reservations|allocations|transactions)/i.test(sql))).toBe(false);
+      expect(statements.some(sql=>sql.includes("INSERT INTO ai_provider_cost"))).toBe(true);
+    } finally {fetchMock.mockRestore();}
+  });
+
   it("streams canonical SSE without exposing provider model metadata", async () => {
     resetHubJwksCacheForTests();
     const { token, publicJwk } = await issueWorkerToken();

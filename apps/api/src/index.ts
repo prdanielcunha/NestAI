@@ -47,7 +47,7 @@ import { queryKnowledge, upsertKnowledge, persistKnowledgeSource, ragOrganizatio
 import { getR2Usage, putR2Object, r2Utf8Size, reconcileR2Inventory, type R2BucketLike } from "../../../packages/r2-storage/src/index.js";
 import { assertEvalTargetAllowed } from "../../../packages/evaluation-lab/src/index.js";
 import { assertFreeSyntheticEvalInput } from "../../../packages/evaluation-lab/src/free-only-eval.js";
-import { assertCommercialEntitlement, quoteNestLocalTask, grantCredits, revokePaidCredits, getCreditBalance, reserveCredits, finalizeCredits, releaseStaleReservations, recordProviderCost, sha256, type CreditReservation, type CommercialDatabase } from "../../../packages/commercial-credits/src/index.js";
+import { isLegacyNestLocalCreditFlow, assertCommercialEntitlement, quoteNestLocalTask, grantCredits, revokePaidCredits, getCreditBalance, reserveCredits, finalizeCredits, releaseStaleReservations, recordProviderCost, sha256, type CreditReservation, type CommercialDatabase } from "../../../packages/commercial-credits/src/index.js";
 
 type RateLimiter = { limit(input: { key: string }): Promise<{ success: boolean }> };
 
@@ -318,7 +318,7 @@ async function authenticateRequest(args: {
 
   // A new credit policy can only meter certified NestLocal text /run calls.
   // Other entry points fail closed instead of quietly providing unmetered paid features.
-  if (args.env.AI_COMMERCIAL_CREDITS_ENABLED === "true" && args.task.app === "nestlocal" &&
+  if (isLegacyNestLocalCreditFlow(args.env.AI_COMMERCIAL_CREDITS_ENABLED, args.task.app) &&
       !["/v1/run", "/v1/credits/quote"].includes(new URL(args.request.url).pathname)) {
     throw new Error("AI_CREDIT_TASK_UNCERTIFIED");
   }
@@ -2264,7 +2264,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       const admission = await env.DB.prepare("INSERT INTO lumevia_daily_admissions(day,mode,requests) VALUES (?1,?2,1) ON CONFLICT(day,mode) DO UPDATE SET requests=requests+1 WHERE requests < ?3 RETURNING requests").bind(new Date().toISOString().slice(0,10),guest?"demo":"studio",guest?30:100).first<{requests:number}>();
       if (!admission) throw new Error("RATE_LIMITED");
     }
-    const creditPolicyApplies = env.AI_COMMERCIAL_CREDITS_ENABLED === "true" && task.app === "nestlocal";
+    const creditPolicyApplies = isLegacyNestLocalCreditFlow(env.AI_COMMERCIAL_CREDITS_ENABLED, task.app);
     if (creditPolicyApplies) assertCommercialEntitlement(claims.aiEntitlement, task.app);
 
     const rate = await env.AI_RATE_LIMITER.limit({ key: claims.organizationId + ":" + claims.sub });

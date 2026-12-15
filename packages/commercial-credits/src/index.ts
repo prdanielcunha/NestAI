@@ -43,6 +43,12 @@ type ReservationContext = CreditContext & {
   requestHash: string;
 };
 
+/** Legacy commercial pilot only. Connect package authority belongs to Hub.
+ * This decision is not a provider authorization or technical quota check. */
+export function isLegacyNestLocalCreditFlow(flag: unknown, appId: string): boolean {
+  return flag === "true" && appId === "nestlocal";
+}
+
 const PRICES_VERSION = 1;
 
 // NestLocal proposals, not commercially certified until margin evidence passes.
@@ -400,11 +406,26 @@ export async function recordProviderCost(
     if (value !== undefined && value !== null) checkAmount(value,"USAGE",true);
   }
   const orgHash = await sha256(args.organizationId);
-  await db.prepare(
+  const recorded = await db.prepare(
     "INSERT INTO ai_provider_cost(request_ref,organization_hash,app_id,task_id,provider_id,model_id," +
     "tokens_in,tokens_out,audio_seconds,image_units,estimate_micro_usd,actual_micro_usd,price_snapshot,created_at) " +
     "VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14) ON CONFLICT(request_ref) DO NOTHING"
   ).bind(args.requestRef,orgHash,args.appId,args.taskId,args.providerId,args.modelId,
     args.tokensIn??null,args.tokensOut??null,args.audioSeconds??null,args.imageUnits??null,
     args.estimateMicroUsd??null,args.actualMicroUsd??null,args.priceSnapshot??null,new Date().toISOString()).run();
+  // Keep existing primary key and historical rows. A collision must never
+  // masquerade as an identical technical receipt (including across tenants).
+  // The caller can reconcile a conflict; do not overwrite or debit anything.
+  if (recorded.meta?.changes === 0) {
+    const row = await db.prepare(
+      "SELECT organization_hash,app_id,task_id,provider_id,model_id,tokens_in,tokens_out,audio_seconds,image_units," +
+      "estimate_micro_usd,actual_micro_usd,price_snapshot FROM ai_provider_cost WHERE request_ref=?1"
+    ).bind(args.requestRef).first<Record<string, unknown>>();
+    const expected = [orgHash,args.appId,args.taskId,args.providerId,args.modelId,
+      args.tokensIn??null,args.tokensOut??null,args.audioSeconds??null,args.imageUnits??null,
+      args.estimateMicroUsd??null,args.actualMicroUsd??null,args.priceSnapshot??null];
+    const fields = ["organization_hash","app_id","task_id","provider_id","model_id","tokens_in","tokens_out",
+      "audio_seconds","image_units","estimate_micro_usd","actual_micro_usd","price_snapshot"];
+    if (!row || fields.some((field,i)=>row[field] !== expected[i])) throw new Error("AI_PROVIDER_COST_RECEIPT_CONFLICT");
+  }
 }
