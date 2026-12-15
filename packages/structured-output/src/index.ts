@@ -301,27 +301,72 @@ const journeyFormSchema = z.object({
   needsHumanReview: z.literal(true),
 });
 
+const affiliateScreenshotSchema = z.object({
+  marketplace: z.enum(["MELI","SHOPEE","UNKNOWN"]),
+  title: z.string().max(240).nullable(),
+  productUrl: z.string().max(600).nullable(),
+  price: z.number().min(0).nullable(),
+  seller: z.string().max(160).nullable(),
+  rating: z.number().min(0).max(5).nullable(),
+  reviewCount: z.number().int().min(0).nullable(),
+  visibleFacts: z.array(z.string().max(240)).max(8),
+  warnings: z.array(z.string().max(240)).max(8),
+});
+const affiliateScreenshotJsonSchema: JsonSchema = {
+  type:"object",additionalProperties:false,
+  required:["marketplace","title","productUrl","price","seller","rating","reviewCount","visibleFacts","warnings"],
+  properties:{
+    marketplace:{enum:["MELI","SHOPEE","UNKNOWN"]},
+    title:{type:["string","null"],maxLength:240},
+    productUrl:{type:["string","null"],maxLength:600},
+    price:{type:["number","null"],minimum:0},
+    seller:{type:["string","null"],maxLength:160},
+    rating:{type:["number","null"],minimum:0,maximum:5},
+    reviewCount:{type:["integer","null"],minimum:0},
+    visibleFacts:{type:"array",maxItems:8,items:{type:"string",maxLength:240}},
+    warnings:{type:"array",maxItems:8,items:{type:"string",maxLength:240}},
+  },
+};
+
+const affiliatePinStrategySchema=z.object({
+  productType:z.string().min(3).max(100),
+  buyerIntent:z.string().min(8).max(230),
+  audience:z.string().min(5).max(160),
+  positioning:z.string().min(8).max(230),
+  factsUsed:z.array(z.string().max(160)).max(8),
+  unknowns:z.array(z.string().max(180)).max(8),
+  angles:z.array(z.string().min(5).max(140)).length(3),
+  titles:z.array(z.string().min(20).max(100)).length(3),
+  descriptions:z.array(z.string().min(110).max(500)).length(2),
+  keywords:z.array(z.string().min(3).max(90)).min(5).max(10),
+  recommendedBoard:z.string().min(5).max(90),
+  headline:z.string().min(8).max(60),
+  cta:z.string().min(4).max(60),
+});
+const affiliatePinStrategyJsonSchema:JsonSchema={
+  type:"object",additionalProperties:false,
+  required:["productType","buyerIntent","audience","positioning","factsUsed","unknowns","angles","titles","descriptions","keywords","recommendedBoard","headline","cta"],
+  properties:{
+    productType:{type:"string",minLength:3,maxLength:100},
+    buyerIntent:{type:"string",minLength:8,maxLength:230},
+    audience:{type:"string",minLength:5,maxLength:160},
+    positioning:{type:"string",minLength:8,maxLength:230},
+    factsUsed:{type:"array",maxItems:8,items:{type:"string",maxLength:160}},
+    unknowns:{type:"array",maxItems:8,items:{type:"string",maxLength:180}},
+    angles:{type:"array",minItems:3,maxItems:3,items:{type:"string",minLength:5,maxLength:140}},
+    titles:{type:"array",minItems:3,maxItems:3,items:{type:"string",minLength:20,maxLength:100}},
+    descriptions:{type:"array",minItems:2,maxItems:2,items:{type:"string",minLength:110,maxLength:500}},
+    keywords:{type:"array",minItems:5,maxItems:10,items:{type:"string",minLength:3,maxLength:90}},
+    recommendedBoard:{type:"string",minLength:5,maxLength:90},
+    headline:{type:"string",minLength:8,maxLength:60},
+    cta:{type:"string",minLength:4,maxLength:60},
+  },
+};
+
 const affiliatePinSchema = z.object({
   title: z.string().min(1).max(100),
   description: z.string().min(1).max(500),
   tags: z.array(z.string()).max(12),
-});
-
-
-const affiliatePinStrategySchema = z.object({
-  productType: z.string().min(3).max(100),
-  buyerIntent: z.string().min(8).max(230),
-  audience: z.string().min(5).max(160),
-  positioning: z.string().min(8).max(230),
-  factsUsed: z.array(z.string().min(3).max(160)).max(8),
-  unknowns: z.array(z.string().min(3).max(180)).max(8),
-  angles: z.array(z.string().min(3).max(140)).length(3),
-  titles: z.array(z.string().min(8).max(100)).length(3),
-  descriptions: z.array(z.string().min(110).max(500)).length(2),
-  keywords: z.array(z.string().min(3).max(90)).min(5).max(10),
-  recommendedBoard: z.string().min(5).max(90),
-  headline: z.string().min(8).max(60),
-  cta: z.string().min(4).max(60),
 });
 
 export const lumeviaScene = z.object({title:z.string().min(1).max(160),seconds:z.number().int().min(1).max(12),visual:z.string().max(900),camera:z.string().max(250),speech:z.string().max(400)}).strict();
@@ -329,130 +374,9 @@ const lumeviaCreative = z.object({title:z.string().min(1).max(120),concept:z.str
 const lumeviaDemo = lumeviaCreative.extend({scenes:z.array(lumeviaScene).length(1)});
 const txt=(maxLength:number)=>({type:"string",maxLength});
 const lumeviaJson=(demo:boolean):JsonSchema=>({type:"object",additionalProperties:false,required:["title","concept","theme","product","effect","color","scenes","missingFields"],properties:{title:txt(120),concept:txt(700),theme:txt(160),product:{enum:["Digital","Magic","Cinema","Cinema Experience","Signature","Signature Experience"]},effect:{enum:["wand","lantern","brush","chest","book","envelope"]},color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"},scenes:{type:"array",minItems:demo?1:0,maxItems:demo?1:6,items:{type:"object",additionalProperties:false,required:["title","seconds","visual","camera","speech"],properties:{title:txt(160),seconds:{type:"integer",minimum:1,maximum:12},visual:txt(900),camera:txt(250),speech:txt(400)}}},missingFields:{type:"array",maxItems:8,items:txt(120)}}});
-const structuredContracts: Record<string, StructuredContract> = {
+export const structuredContracts: Record<string, StructuredContract> = {
   "lumevia.demo.compose": {id:"lumevia.demo.compose.v1",schema:lumeviaDemo,jsonSchema:lumeviaJson(true)},
   "lumevia.project.compose": {id:"lumevia.project.compose.v1",schema:lumeviaCreative,jsonSchema:lumeviaJson(false)},
-  "affiliate.pin.strategy": {
-    id: "affiliate.pin.strategy.v1",
-    schema: affiliatePinStrategySchema,
-    jsonSchema: {
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "productType",
-    "buyerIntent",
-    "audience",
-    "positioning",
-    "factsUsed",
-    "unknowns",
-    "angles",
-    "titles",
-    "descriptions",
-    "keywords",
-    "recommendedBoard",
-    "headline",
-    "cta"
-  ],
-  "properties": {
-    "productType": {
-      "type": "string",
-      "minLength": 3,
-      "maxLength": 100
-    },
-    "buyerIntent": {
-      "type": "string",
-      "minLength": 8,
-      "maxLength": 230
-    },
-    "audience": {
-      "type": "string",
-      "minLength": 5,
-      "maxLength": 160
-    },
-    "positioning": {
-      "type": "string",
-      "minLength": 8,
-      "maxLength": 230
-    },
-    "recommendedBoard": {
-      "type": "string",
-      "minLength": 5,
-      "maxLength": 90
-    },
-    "headline": {
-      "type": "string",
-      "minLength": 8,
-      "maxLength": 60
-    },
-    "cta": {
-      "type": "string",
-      "minLength": 4,
-      "maxLength": 60
-    },
-    "factsUsed": {
-      "type": "array",
-      "minItems": 0,
-      "maxItems": 8,
-      "items": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 160
-      }
-    },
-    "unknowns": {
-      "type": "array",
-      "minItems": 0,
-      "maxItems": 8,
-      "items": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 180
-      }
-    },
-    "angles": {
-      "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
-      "items": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 140
-      }
-    },
-    "titles": {
-      "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
-      "items": {
-        "type": "string",
-        "minLength": 8,
-        "maxLength": 100
-      }
-    },
-    "descriptions": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": {
-        "type": "string",
-        "minLength": 110,
-        "maxLength": 500
-      }
-    },
-    "keywords": {
-      "type": "array",
-      "minItems": 5,
-      "maxItems": 10,
-      "items": {
-        "type": "string",
-        "minLength": 3,
-        "maxLength": 90
-      }
-    }
-  }
-},
-  },
-
   "nestlume.study.grounded": {
     id: "nestlume.study.grounded.v1",
     schema: nestlumeStudySchema,
@@ -590,6 +514,11 @@ const structuredContracts: Record<string, StructuredContract> = {
   "musicscale.live.metadata.normalize": { id: "musicscale.live.metadata.normalize.v1", schema: musicScaleLiveSchema, jsonSchema: musicScaleLiveJsonSchema },
   "musicscale.live.post-service.summary": { id: "musicscale.live.post-service.summary.v1", schema: musicScaleLiveSchema, jsonSchema: musicScaleLiveJsonSchema },
   "musicscale.live.pre-service-risk.explain": { id: "musicscale.live.pre-service-risk.explain.v1", schema: musicScaleLiveSchema, jsonSchema: musicScaleLiveJsonSchema },
+  "affiliate.screenshot.extract": {
+    id: "affiliate.screenshot.extract.v1",
+    schema: affiliateScreenshotSchema,
+    jsonSchema: affiliateScreenshotJsonSchema,
+  },
   "affiliate.product.analyze": {
     id: "affiliate.product.analyze.v1",
     schema: affiliateProductSchema,
@@ -650,6 +579,11 @@ const structuredContracts: Record<string, StructuredContract> = {
         needsHumanReview: { const: true },
       },
     },
+  },
+  "affiliate.pin.strategy": {
+    id:"affiliate.pin.strategy.v1",
+    schema:affiliatePinStrategySchema,
+    jsonSchema:affiliatePinStrategyJsonSchema,
   },
   "affiliate.pin.copy": {
     id: "affiliate.pin.v1",
