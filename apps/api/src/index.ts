@@ -1983,7 +1983,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
           cached: false,
           fallbackUsed: execution.fallbackUsed,
           retries: execution.retries,
-          humanReviewRequired: prepared.task.id === "journey.form.extract",
+          humanReviewRequired: ["journey.form.extract","affiliate.screenshot.extract"].includes(prepared.task.id),
         },
       });
     } catch (error) {
@@ -2364,7 +2364,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       maxRetriesPerCandidate: task.id === "affiliate.pin.strategy" ? 0 : 1,
       execute: async ({ candidate }) => {
         await recordProviderAttempt(env, claims, task, organizationId, candidate.provider);
-        return withTimeout(
+        const providerOutput = await withTimeout(
           (signal) => generateForRoute(env, {
             route: candidate,
             messages: prompt.messages,
@@ -2374,6 +2374,21 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
           }),
           task.timeoutMs,
         );
+        // For the AI-first Pinterest strategist, malformed structured output
+        // is an execution failure and MUST trigger the next FREE model.
+        // Previously it was validated only AFTER fallback exhausted, making
+        // one weak provider response turn into a total customer-facing outage.
+        if (task.id === "affiliate.pin.strategy") {
+          try {
+            validateStructuredText(task.id, providerOutput.text);
+          } catch {
+            // The first free model returned unusable JSON: try the next FREE
+            // provider instead of aborting the entire strategy workflow.
+            // Do not include model output or private product text in the error.
+            throw new Error("PROVIDER_TEMPORARY_INVALID_OUTPUT");
+          }
+        }
+        return providerOutput;
       },
     });
 
