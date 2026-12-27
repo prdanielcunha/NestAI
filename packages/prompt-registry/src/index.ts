@@ -323,6 +323,28 @@ export const prompts: Record<string, PromptDefinition> = {
       es: "Crea una sugerencia editorial de release note de MusicScale usando solo detectedFiles y suppliedChanges. Enfócate en beneficios reales sin inventar funciones. Produce pt/en/es, categoría permitida e isMajor conservador. La versión es solo sugerencia; no publiques ni cambies versiones. Solo JSON.",
     },
   },
+  "musicscale.assistant.interpret": {
+    id: "musicscale.assistant.interpret",
+    taskId: "musicscale.assistant.interpret",
+    version: 1,
+    systemPolicy: sharedSystemPolicy,
+    instructions: {
+      "pt-BR": "Interprete o pedido mascarado da pessoa no assistente do MusicScale. Escolha intent SOMENTE de allowedIntents; extraia slots (personName, songName, formationName, dateHint) apenas se explícitos; confidence 0-1; clarifyingQuestion curta só se faltar dado essencial, senão null. Nunca execute, nunca prometa ação, preço ou permissão. JSON somente.",
+      en: "Interpret the masked request in the MusicScale assistant. Pick intent ONLY from allowedIntents; extract slots (personName, songName, formationName, dateHint) only when explicit; confidence 0-1; short clarifyingQuestion only if essential data is missing, else null. Never execute or promise actions, prices or permissions. JSON only.",
+      es: "Interpreta el pedido enmascarado en el asistente de MusicScale. Elige intent SOLO de allowedIntents; extrae slots (personName, songName, formationName, dateHint) solo si son explícitos; confidence 0-1; clarifyingQuestion corta solo si falta un dato esencial, si no null. Nunca ejecutes ni prometas acciones, precios o permisos. Solo JSON.",
+    },
+  },
+  "musicscale.assistant.create": {
+    id: "musicscale.assistant.create",
+    taskId: "musicscale.assistant.create",
+    version: 1,
+    systemPolicy: sharedSystemPolicy,
+    instructions: {
+      "pt-BR": "Proponha COMO criar (escala/formação/música) usando somente formationSummary e o pedido mascarado. formationStrategy: use_existing_fixed se a pessoa já está numa fixa; senão new_fixed_from_team, new_fixed_empty ou single_event. summary curto do plano para prévia; missing = dados que faltam perguntar. Nada é gravado sem confirmação da pessoa; não invente pessoas, datas nem músicas fora do contexto. JSON somente.",
+      en: "Propose HOW to create (schedule/formation/song) using only formationSummary and the masked request. formationStrategy: use_existing_fixed if the person is already in a fixed formation; otherwise new_fixed_from_team, new_fixed_empty or single_event. Short summary for preview; missing = data still to ask. Nothing is saved without the person's confirmation; do not invent people, dates or songs outside the context. JSON only.",
+      es: "Propón CÓMO crear (escala/formación/canción) usando solo formationSummary y el pedido enmascarado. formationStrategy: use_existing_fixed si la persona ya está en una fija; si no new_fixed_from_team, new_fixed_empty o single_event. Resumen corto para vista previa; missing = datos por preguntar. Nada se guarda sin confirmación; no inventes personas, fechas ni canciones fuera del contexto. Solo JSON.",
+    },
+  },
   "musicscale.live.diagnostic.explain": {
     id: "musicscale.live.diagnostic.explain",
     taskId: "musicscale.live.diagnostic.explain",
