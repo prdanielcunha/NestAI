@@ -153,6 +153,49 @@ const releaseNoteSchema = z.object({
   isMajor: z.boolean(),
 });
 
+const assistantInterpretSchema = z.object({
+  intent: z.enum(["team.vocal_not_appearing","presence.next_scale","songs.transpose_repertoire","team.invite_guide","create.scale","create.fixed_formation","create.song","suggest.songs","human_handoff","unknown"]),
+  confidence: z.number().min(0).max(1),
+  slots: z.object({
+    personName: z.string().max(120).optional(),
+    songName: z.string().max(120).optional(),
+    formationName: z.string().max(120).optional(),
+    dateHint: z.string().max(120).optional(),
+  }).strict(),
+  clarifyingQuestion: z.string().max(300).nullable(),
+}).strict();
+
+const assistantCreateSchema = z.object({
+  formationStrategy: z.enum(["use_existing_fixed","new_fixed_from_team","new_fixed_empty","single_event"]),
+  summary: z.string().max(600),
+  missing: z.array(z.string().max(120)).max(8),
+}).strict();
+
+const assistantInterpretJsonSchema: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["intent","confidence","slots","clarifyingQuestion"],
+  properties: {
+    intent: { enum: ["team.vocal_not_appearing","presence.next_scale","songs.transpose_repertoire","team.invite_guide","create.scale","create.fixed_formation","create.song","suggest.songs","human_handoff","unknown"] },
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    slots: { type: "object", additionalProperties: false, properties: {
+      personName: { type: "string", maxLength: 120 },
+      songName: { type: "string", maxLength: 120 },
+      formationName: { type: "string", maxLength: 120 },
+      dateHint: { type: "string", maxLength: 120 } } },
+    clarifyingQuestion: { type: ["string","null"], maxLength: 300 },
+  },
+};
+
+const assistantCreateJsonSchema: JsonSchema = {
+  type: "object", additionalProperties: false,
+  required: ["formationStrategy","summary","missing"],
+  properties: {
+    formationStrategy: { enum: ["use_existing_fixed","new_fixed_from_team","new_fixed_empty","single_event"] },
+    summary: { type: "string", maxLength: 600 },
+    missing: { type: "array", maxItems: 8, items: { type: "string", maxLength: 120 } },
+  },
+};
+
 const musicImportEnrichmentJsonSchema: JsonSchema = {
   type: "object", additionalProperties: false,
   required: ["sections","sectionAnnotations","language","suggestedBpm","suggestedRhythm","capitalizedTitle","capitalizedArtist","originalKey","warnings"],
@@ -507,6 +550,8 @@ export const structuredContracts: Record<string, StructuredContract> = {
   "musicscale.song.suggest": { id: "musicscale.song.suggest.v1", schema: songSuggestionSchema, jsonSchema: songSuggestionJsonSchema },
   "musicscale.setlist.analyze": { id: "musicscale.setlist.analyze.v1", schema: setlistAnalysisSchema, jsonSchema: setlistAnalysisJsonSchema },
   "musicscale.release-note.generate": { id: "musicscale.release-note.generate.v1", schema: releaseNoteSchema, jsonSchema: releaseNoteJsonSchema },
+  "musicscale.assistant.interpret": { id: "musicscale.assistant.interpret.v1", schema: assistantInterpretSchema, jsonSchema: assistantInterpretJsonSchema },
+  "musicscale.assistant.create": { id: "musicscale.assistant.create.v1", schema: assistantCreateSchema, jsonSchema: assistantCreateJsonSchema },
   "musicscale.live.diagnostic.explain": { id: "musicscale.live.diagnostic.explain.v1", schema: musicScaleLiveSchema, jsonSchema: musicScaleLiveJsonSchema },
   "musicscale.live.song-match.assist": { id: "musicscale.live.song-match.assist.v1", schema: musicScaleLiveSchema, jsonSchema: musicScaleLiveJsonSchema },
   "musicscale.live.request.classify": { id: "musicscale.live.request.classify.v1", schema: musicScaleLiveSchema, jsonSchema: musicScaleLiveJsonSchema },

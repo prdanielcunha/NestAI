@@ -41,6 +41,8 @@ export const ecosystemApps: AppManifest[] = [
     "musicscale.song.suggest",
     "musicscale.setlist.analyze",
     "musicscale.release-note.generate",
+    "musicscale.assistant.interpret",
+    "musicscale.assistant.create",
   ], defaultLocale: "pt-BR", enabled: true },
   { appId: "nestlume", displayName: "NestLume", allowedTasks: ["nestlume.study.answer","nestlume.study.grounded","nestlume.entity.explain","nestlume.embedding.generate"], defaultLocale: "pt-BR", enabled: true },
   { appId: "nestaffiliate", displayName: "NestAffiliate", allowedTasks: ["affiliate.screenshot.extract","affiliate.product.analyze","affiliate.pin.strategy","affiliate.pin.copy","affiliate.creative.generate"], defaultLocale: "pt-BR", enabled: true },
